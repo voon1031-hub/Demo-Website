@@ -1,0 +1,802 @@
+<title>Hove Salon Calendar</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,96,500&family=Manrope:wght@500;600;700&display=swap">
+<style>
+/* Layout: a working tool. Sticky toolbar (month + status brush) over a 9:16 Story preview,
+   with save/reset and posting notes beside it on wide screens and below it on phones. */
+:root {
+  --bg: #F2F3F0;
+  --surface: #FFFFFF;
+  --fg: #1B231F;
+  --muted: #5C6660;
+  --line: #D9DDD6;
+  --chip: #E7EAE5;
+  --accent: #2E5440;
+  --accent-fg: #FFFFFF;
+  --shadow: 0 1px 2px rgba(20, 30, 25, .06), 0 12px 32px rgba(20, 30, 25, .10);
+  /* Poster colours: the picture is always light, so these stay the same in both themes */
+  --sw-open: #FFFFFF;
+  --sw-open-dot: #3C8A5A;
+  --sw-few: #F7E6C4;
+  --sw-full: #1E2B24;
+  --sw-closed: #E2E4DF;
+  --guide: rgba(30, 43, 36, .55);
+  --ring: #2B7A52;
+  --font-display: "Bodoni Moda", Didot, "Bodoni 72", Georgia, serif;
+  --font-ui: "Manrope", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121614; --surface: #1B211E; --fg: #E8ECE9; --muted: #9BA59F; --line: #2D3631;
+    --chip: #232B27; --accent: #8FC0A2; --accent-fg: #0E1411;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 32px rgba(0, 0, 0, .45);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121614; --surface: #1B211E; --fg: #E8ECE9; --muted: #9BA59F; --line: #2D3631;
+  --chip: #232B27; --accent: #8FC0A2; --accent-fg: #0E1411;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 32px rgba(0, 0, 0, .45);
+  color-scheme: dark;
+}
+
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 15px; line-height: 1.5; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+
+.app {
+  max-width: 1000px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+.top { display: grid; gap: 2px; }
+.eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); }
+h1 { margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 500; font-size: clamp(28px, 5vw, 38px); line-height: 1.15; text-wrap: balance; }
+.lede { margin: 4px 0 0; color: var(--muted); max-width: 60ch; }
+
+.toolbar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--bg); margin-top: 16px; padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px;
+}
+.group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.group-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+
+.seg { display: inline-flex; background: var(--chip); border-radius: 999px; padding: 3px; }
+.seg button {
+  font: inherit; font-weight: 600; font-size: 14px; color: var(--muted);
+  border: 0; background: transparent; padding: 7px 14px; border-radius: 999px; cursor: pointer;
+}
+.seg button[aria-checked="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+
+.brush {
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--fg);
+  display: inline-flex; align-items: center; gap: 7px;
+  border: 1.5px solid var(--line); background: var(--surface);
+  padding: 7px 12px 7px 9px; border-radius: 999px; cursor: pointer;
+}
+.brush[aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.brush:disabled { opacity: .5; cursor: not-allowed; }
+.brush small { font-weight: 500; color: var(--muted); font-size: 12px; }
+
+.sw { width: 18px; height: 18px; border-radius: 5px; flex: none; position: relative; box-shadow: inset 0 0 0 1px rgba(30, 43, 36, .18); }
+.sw-open { background: var(--sw-open); }
+.sw-open::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--sw-open-dot); }
+.sw-few { background: var(--sw-few); }
+.sw-full { background: var(--sw-full); }
+.sw-closed { background: var(--sw-closed); }
+
+.layout { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 32px; align-items: start; margin-top: 20px; }
+@media (max-width: 760px) { .layout { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
+
+.preview-col { display: grid; gap: 10px; min-width: 0; }
+.preview {
+  position: relative; width: 100%; max-width: 420px; margin-inline: auto;
+  aspect-ratio: 9 / 16; border-radius: 16px; overflow: hidden; box-shadow: var(--shadow);
+}
+.preview canvas { display: block; width: 100%; height: 100%; }
+.hits { position: absolute; inset: 0; }
+.hits button {
+  position: absolute; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer;
+  border-radius: 14% / 15%; -webkit-tap-highlight-color: transparent;
+}
+.hits button:hover { box-shadow: inset 0 0 0 2px rgba(30, 43, 36, .35); }
+.hits button:focus-visible { outline: 3px solid var(--ring); outline-offset: 1px; }
+.hits button:disabled { cursor: default; box-shadow: none; }
+.guide {
+  position: absolute; border: 2px dashed var(--guide); border-radius: 10px; pointer-events: none;
+  display: grid; place-items: center; color: var(--guide); font-size: 12px; font-weight: 600; text-align: center;
+}
+.hint { margin: 0; font-size: 13px; color: var(--muted); text-align: center; }
+
+.side { display: grid; gap: 18px; min-width: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.primary, .ghost {
+  font: inherit; font-weight: 700; font-size: 15px; border-radius: 12px; padding: 12px 18px; cursor: pointer;
+}
+.primary { background: var(--accent); color: var(--accent-fg); border: 0; }
+.ghost { background: transparent; color: var(--fg); border: 1.5px solid var(--line); }
+.ghost[data-armed="true"] { border-color: #B4483F; color: #B4483F; }
+.primary:focus-visible, .ghost:focus-visible, .seg button:focus-visible, .brush:focus-visible, .sheet button:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 2px;
+}
+.sync { margin: 0; font-size: 13px; color: var(--muted); min-height: 1.5em; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.card h2 { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
+.card ol, .card ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.card p { margin: 0 0 8px; }
+.card code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px;
+  background: var(--chip); padding: 1px 6px; border-radius: 6px; overflow-wrap: anywhere;
+}
+.legend { display: grid; gap: 8px; }
+.legend li { display: flex; align-items: center; gap: 10px; }
+.legend ul { list-style: none; padding: 0; }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  background: var(--fg); color: var(--bg); font-weight: 600; font-size: 14px;
+  padding: 10px 16px; border-radius: 999px; box-shadow: var(--shadow); z-index: 30;
+}
+.sheet {
+  position: fixed; inset: 0; z-index: 40; background: rgba(10, 14, 12, .72);
+  display: grid; place-items: center;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.sheet-panel {
+  background: var(--surface); color: var(--fg); border-radius: 16px; padding: 16px;
+  display: grid; gap: 12px; justify-items: center; max-width: 420px; width: 100%; max-height: 100%; overflow: auto;
+}
+.sheet-panel img { max-height: 62vh; width: auto; max-width: 100%; border-radius: 10px; box-shadow: var(--shadow); }
+.sheet-panel p { margin: 0; text-align: center; font-size: 14px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .brush, .seg button, .primary, .ghost { transition: border-color .15s, background-color .15s, box-shadow .15s; }
+}
+</style>
+
+<div class="app">
+  <header class="top">
+    <p class="eyebrow">Hove Salon</p>
+    <h1>Story 预约月历</h1>
+    <p class="lede">先选状态，再点日期。弄好后按“保存图片”，直接发 IG Story。</p>
+  </header>
+
+  <div class="toolbar">
+    <div class="group">
+      <span class="group-label" id="month-label">月份</span>
+      <div class="seg" role="radiogroup" aria-labelledby="month-label" id="months"></div>
+    </div>
+    <div class="group">
+      <span class="group-label" id="brush-label">点日期标记为</span>
+      <div class="group" role="radiogroup" aria-labelledby="brush-label" id="brushes"></div>
+    </div>
+  </div>
+
+  <main class="layout">
+    <section class="preview-col" aria-label="Story 预览">
+      <div class="preview" id="preview">
+        <canvas id="poster" width="1080" height="1920" role="img" aria-label="Story 月历预览"></canvas>
+        <div class="hits" id="hits"></div>
+        <div class="guide" id="guide" aria-hidden="true">Link 贴纸放这里</div>
+      </div>
+      <p class="hint">虚线框只是位置参考，保存的图片里不会出现。</p>
+    </section>
+
+    <aside class="side">
+      <div class="actions">
+        <button type="button" class="primary" id="save">保存图片</button>
+        <button type="button" class="ghost" id="reset">恢复这个月的默认</button>
+      </div>
+      <p class="sync" id="sync" role="status" aria-live="polite"></p>
+
+      <section class="card legend">
+        <h2>四种状态</h2>
+        <ul>
+          <li><span class="sw sw-open"></span><span><b>Available</b>：可以预约</span></li>
+          <li><span class="sw sw-few"></span><span><b>Few left</b>：剩少量时段</span></li>
+          <li><span class="sw sw-full"></span><span><b>Full</b>：已经约满</span></li>
+          <li><span class="sw sw-closed"></span><span><b>Closed</b>：休息 / off day</span></li>
+        </ul>
+        <p style="margin:6px 0 0;color:var(--muted);font-size:13px">同一个状态再点一次，日期会变回 Available。过了的日期会自动变淡。</p>
+      </section>
+
+      <section class="card">
+        <h2>发 Story 时放 WhatsApp 链接</h2>
+        <ol>
+          <li>保存图片，在 IG 新增 Story 选这张图。</li>
+          <li>点贴纸图标，选 <b>Link</b>，贴上 <code>https://wa.me/65XXXXXXXX</code>（换成你的号码，65 开头，不要 + 和空格）。</li>
+          <li>把贴纸拉到 “Book on WhatsApp” 下面的空位。</li>
+        </ol>
+      </section>
+
+      <section class="card">
+        <h2>默认设定</h2>
+        <ul>
+          <li>每个星期一休息（12 月和 1 月）。</li>
+          <li>12 月 3、17、31 号休息。</li>
+          <li>25/12 Christmas Day 和 1/1 New Year's Day 有 ✦ 公共假期记号，默认照常营业。</li>
+        </ul>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheet-text">
+    <img id="sheet-img" alt="保存用的 Story 月历图片">
+    <p id="sheet-text">手机：长按图片，选“存储到照片”。<br>电脑：右键图片，选“图片另存为”。</p>
+    <button type="button" class="ghost" id="sheet-close">关闭</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- Settings: change these lines to change the defaults ----------
+  const CONFIG = {
+    salon: 'HOVE SALON',
+    months: [
+      { key: '2026-12', year: 2026, month: 11, theme: 'christmas' },
+      { key: '2027-01', year: 2027, month: 0, theme: 'newyear' },
+    ],
+    weeklyClosed: [1],                                   // 0 = Sunday, 1 = Monday ...
+    closedDates: ['2026-12-03', '2026-12-17', '2026-12-31'],
+    holidays: { '2026-12-25': 'Christmas Day', '2027-01-01': "New Year's Day" },  // Singapore public holidays
+  };
+  // -------------------------------------------------------------------------
+
+  const W = 1080, H = 1920, MX = 64;
+  const L = {
+    wordmarkY: 262, titleY: 398, subY: 472, dowY: 540, gridTop: 566, gridBottom: 1180, gap: 12,
+    legendY: 1240, noteY: 1300, ruleY: 1340, bookY: 1400, tapY: 1440, stickerTop: 1462, stickerH: 128,
+  };
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const DOW_MON_FIRST = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+  const DOW_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const MONTH_CN = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+
+  const ORDER = ['open', 'few', 'full', 'closed'];
+  const STATUS = {
+    open:   { legend: 'Available',      cell: '',         chip: 'Available', cn: '可预约' },
+    few:    { legend: 'Few slots left', cell: 'Few left', chip: 'Few left',  cn: '剩少量' },
+    full:   { legend: 'Fully booked',   cell: 'Full',     chip: 'Full',      cn: '已满' },
+    closed: { legend: 'Closed',         cell: 'Closed',   chip: 'Closed',    cn: '休息' },
+  };
+  const C = { white: '#FFFFFF', green: '#3C8A5A', amberFill: '#F7E6C4', amberInk: '#87570F' };
+  const THEMES = {
+    christmas: { bg: '#F1F2EE', ink: '#1E2B24', soft: '#56645B', accent: '#2E5440', accent2: '#A3333D', starOnDark: '#F0B9BE', greeting: 'Merry Christmas' },
+    newyear:   { bg: '#F3F2F0', ink: '#1F2232', soft: '#5D6070', accent: '#A9844A', accent2: '#9C7638', starOnDark: '#E7CC97', greeting: 'Happy New Year' },
+  };
+  const F = {
+    ui: '"Manrope", "Helvetica Neue", Arial, sans-serif',
+    display: '"Bodoni Moda", Didot, "Bodoni 72", Georgia, serif',
+  };
+
+  // ---------- Dates ----------
+  const pad = (n) => String(n).padStart(2, '0');
+  const dateKey = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
+  const metaFor = (key) => CONFIG.months.find((m) => m.key === key);
+  const daysIn = (meta) => new Date(meta.year, meta.month + 1, 0).getDate();
+  const weekday = (meta, d) => new Date(meta.year, meta.month, d).getDay();
+  function isPast(meta, d) {
+    const t = new Date();
+    return meta.year * 10000 + meta.month * 100 + d < t.getFullYear() * 10000 + t.getMonth() * 100 + t.getDate();
+  }
+
+  function defaultDays(meta) {
+    const out = {};
+    for (let d = 1; d <= daysIn(meta); d++) {
+      const closed = CONFIG.weeklyClosed.includes(weekday(meta, d)) || CONFIG.closedDates.includes(dateKey(meta.year, meta.month, d));
+      out[d] = closed ? 'closed' : 'open';
+    }
+    return out;
+  }
+  function sanitize(meta, raw) {
+    const out = defaultDays(meta);
+    if (raw && typeof raw === 'object') {
+      for (const d of Object.keys(out)) if (ORDER.includes(raw[d])) out[d] = raw[d];
+    }
+    return out;
+  }
+
+  const state = {};
+  for (const m of CONFIG.months) state[m.key] = defaultDays(m);
+
+  // ---------- Drawing helpers ----------
+  function rgba(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+  }
+  function rr(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function spaced(ctx, text, x, y, spacing, align) {
+    const chars = [...text];
+    const widths = chars.map((c) => ctx.measureText(c).width);
+    const total = widths.reduce((a, b) => a + b, 0) + spacing * (chars.length - 1);
+    let cx = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x;
+    const prev = ctx.textAlign;
+    ctx.textAlign = 'left';
+    chars.forEach((c, i) => { ctx.fillText(c, cx, y); cx += widths[i] + spacing; });
+    ctx.textAlign = prev;
+    return total;
+  }
+  function sparkle(ctx, x, y, r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.quadraticCurveTo(x + r * 0.16, y - r * 0.16, x + r, y);
+    ctx.quadraticCurveTo(x + r * 0.16, y + r * 0.16, x, y + r);
+    ctx.quadraticCurveTo(x - r * 0.16, y + r * 0.16, x - r, y);
+    ctx.quadraticCurveTo(x - r * 0.16, y - r * 0.16, x, y - r);
+    ctx.fill();
+  }
+  function rng(seed) {
+    let s = seed >>> 0;
+    return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+  }
+
+  // A fine-line pine branch: a curved stem with needles angled toward the tip.
+  function sprig(ctx, x, y, len, ang, color, needle, bend) {
+    const ex = x + Math.cos(ang) * len, ey = y + Math.sin(ang) * len;
+    const nx = -Math.sin(ang), ny = Math.cos(ang);
+    const cx = (x + ex) / 2 + nx * len * bend, cy = (y + ey) / 2 + ny * len * bend;
+    ctx.strokeStyle = color; ctx.lineCap = 'round';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(cx, cy, ex, ey); ctx.stroke();
+    ctx.lineWidth = 2.3;
+    const steps = Math.round(len / 10);
+    for (let i = 3; i <= steps; i++) {
+      const t = i / steps, it = 1 - t;
+      const px = it * it * x + 2 * it * t * cx + t * t * ex;
+      const py = it * it * y + 2 * it * t * cy + t * t * ey;
+      const ta = Math.atan2(2 * it * (cy - y) + 2 * t * (ey - cy), 2 * it * (cx - x) + 2 * t * (ex - cx));
+      const nl = needle * (1 - 0.6 * t);
+      for (const side of [-1, 1]) {
+        const a = ta + side * 0.82;
+        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + Math.cos(a) * nl, py + Math.sin(a) * nl); ctx.stroke();
+      }
+    }
+  }
+  function berries(ctx, pts, color, r) {
+    for (const [x, y] of pts) {
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.28, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // A fine-line firework: rays with a dot at each tip.
+  function burst(ctx, x, y, R, rays, color, seed) {
+    const r = rng(seed);
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineCap = 'round'; ctx.lineWidth = 2.6;
+    for (let i = 0; i < rays; i++) {
+      const a = (i / rays) * Math.PI * 2 + r() * 0.08;
+      const r0 = R * (0.3 + r() * 0.08), r1 = R * (0.76 + r() * 0.24);
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0);
+      ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1);
+      ctx.stroke();
+      ctx.beginPath(); ctx.arc(x + Math.cos(a) * (r1 + 10), y + Math.sin(a) * (r1 + 10), 3.4, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  function decorChristmas(ctx, th) {
+    sprig(ctx, 1100, 92, 340, 2.36, th.accent, 34, 0.10);
+    sprig(ctx, 1100, 92, 280, 2.82, th.accent, 30, -0.12);
+    sprig(ctx, 1100, 92, 250, 1.94, th.accent, 28, 0.12);
+    berries(ctx, [[1006, 178], [986, 200], [1016, 206]], th.accent2, 11);
+    sprig(ctx, -20, 1940, 310, -0.80, th.accent, 30, -0.10);
+    sprig(ctx, -20, 1940, 250, -0.36, th.accent, 26, 0.12);
+    sprig(ctx, -20, 1940, 240, -1.24, th.accent, 26, 0.10);
+    berries(ctx, [[78, 1852], [100, 1870], [70, 1878]], th.accent2, 10);
+    for (const [x, y, r] of [[800, 150, 9], [760, 300, 6], [1010, 400, 8], [700, 210, 5], [1040, 1660, 8], [980, 1720, 5]]) {
+      sparkle(ctx, x, y, r, rgba(th.accent, 0.55));
+    }
+  }
+  function decorNewYear(ctx, th) {
+    burst(ctx, 945, 250, 132, 30, th.accent, 7);
+    ctx.globalAlpha = 0.7; burst(ctx, 790, 140, 56, 18, th.accent, 3); ctx.globalAlpha = 1;
+    burst(ctx, 96, 1810, 150, 32, th.accent, 11);
+    for (const [x, y, r] of [[720, 260, 10], [1030, 440, 7], [860, 420, 5], [260, 1760, 9], [1010, 1700, 8], [960, 1780, 5]]) {
+      sparkle(ctx, x, y, r, th.accent);
+    }
+  }
+
+  function geometry(meta) {
+    const first = (new Date(meta.year, meta.month, 1).getDay() + 6) % 7;
+    const n = daysIn(meta);
+    const rows = Math.ceil((first + n) / 7);
+    const cellW = (W - 2 * MX - 6 * L.gap) / 7;
+    const cellH = Math.min(112, (L.gridBottom - L.gridTop - (rows - 1) * L.gap) / rows);
+    const cells = [];
+    for (let d = 1; d <= n; d++) {
+      const i = first + d - 1;
+      cells.push({ d, x: MX + (i % 7) * (cellW + L.gap), y: L.gridTop + Math.floor(i / 7) * (cellH + L.gap), w: cellW, h: cellH });
+    }
+    return { cells, cellW, cellH };
+  }
+
+  function drawCell(ctx, c, status, th, holiday, past) {
+    const { x, y, w, h, d } = c;
+    const cx = x + w / 2;
+    const numY = y + h * 0.52;
+    ctx.textAlign = 'center';
+    if (past) {
+      ctx.font = `600 42px ${F.ui}`; ctx.fillStyle = rgba(th.ink, 0.2);
+      ctx.fillText(String(d), cx, numY);
+      return;
+    }
+    let numColor = th.ink, label = STATUS[status].cell, labelColor = th.soft, onDark = false;
+    if (status === 'open') {
+      rr(ctx, x, y, w, h, 18); ctx.fillStyle = C.white; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = rgba(th.ink, 0.1); ctx.stroke();
+    } else if (status === 'few') {
+      rr(ctx, x, y, w, h, 18); ctx.fillStyle = C.amberFill; ctx.fill();
+      labelColor = C.amberInk;
+    } else if (status === 'full') {
+      rr(ctx, x, y, w, h, 18); ctx.fillStyle = th.ink; ctx.fill();
+      numColor = '#FFFFFF'; labelColor = 'rgba(255,255,255,.72)'; onDark = true;
+    } else {
+      rr(ctx, x, y, w, h, 18); ctx.fillStyle = rgba(th.ink, 0.06); ctx.fill();
+      numColor = rgba(th.ink, 0.34); labelColor = rgba(th.ink, 0.5);
+    }
+    ctx.font = `600 44px ${F.ui}`; ctx.fillStyle = numColor;
+    ctx.fillText(String(d), cx, numY);
+    if (status === 'open') {
+      ctx.fillStyle = C.green; ctx.beginPath(); ctx.arc(cx, y + h - 26, 6.5, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.font = `700 19px ${F.ui}`; ctx.fillStyle = labelColor;
+      spaced(ctx, label, cx, y + h - 19, 0.6, 'center');
+    }
+    if (holiday) sparkle(ctx, x + w - 20, y + 20, 10, onDark ? th.starOnDark : th.accent2);
+  }
+
+  function drawSwatch(ctx, x, y, s, status, th) {
+    rr(ctx, x, y, s, s, 8);
+    if (status === 'open') {
+      ctx.fillStyle = C.white; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = rgba(th.ink, 0.16); ctx.stroke();
+      ctx.fillStyle = C.green; ctx.beginPath(); ctx.arc(x + s / 2, y + s / 2, 5, 0, Math.PI * 2); ctx.fill();
+    } else if (status === 'few') { ctx.fillStyle = C.amberFill; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = rgba(C.amberInk, 0.25); ctx.stroke(); }
+    else if (status === 'full') { ctx.fillStyle = th.ink; ctx.fill(); }
+    else { ctx.fillStyle = rgba(th.ink, 0.1); ctx.fill(); }
+  }
+
+  function drawPoster(ctx, key) {
+    const meta = metaFor(key), th = THEMES[meta.theme], days = state[key];
+    ctx.save();
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
+    if (meta.theme === 'christmas') decorChristmas(ctx, th); else decorNewYear(ctx, th);
+
+    // Wordmark, month, subtitle
+    ctx.fillStyle = th.ink; ctx.font = `700 26px ${F.ui}`;
+    spaced(ctx, CONFIG.salon, MX, L.wordmarkY, 8.5, 'left');
+    ctx.textAlign = 'left';
+    ctx.font = `italic 500 132px ${F.display}`; ctx.fillStyle = th.ink;
+    ctx.fillText(MONTHS[meta.month], MX - 4, L.titleY);
+    const tw = ctx.measureText(MONTHS[meta.month]).width;
+    ctx.font = `500 40px ${F.ui}`; ctx.fillStyle = th.soft;
+    ctx.fillText(String(meta.year), MX + tw + 18, L.titleY);
+    ctx.font = `600 28px ${F.ui}`; ctx.fillStyle = th.soft;
+    const sub = 'Appointment calendar';
+    ctx.fillText(sub, MX, L.subY);
+    const sw = ctx.measureText(sub).width;
+    ctx.beginPath(); ctx.arc(MX + sw + 20, L.subY - 9, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.font = `700 28px ${F.ui}`; ctx.fillStyle = th.accent2;
+    ctx.fillText(th.greeting, MX + sw + 40, L.subY);
+
+    // Weekday header
+    const g = geometry(meta);
+    ctx.font = `700 21px ${F.ui}`; ctx.fillStyle = th.soft;
+    DOW_MON_FIRST.forEach((name, i) => spaced(ctx, name, MX + i * (g.cellW + L.gap) + g.cellW / 2, L.dowY, 3, 'center'));
+
+    // Days
+    for (const c of g.cells) {
+      const hk = dateKey(meta.year, meta.month, c.d);
+      drawCell(ctx, c, days[c.d], th, Boolean(CONFIG.holidays[hk]), isPast(meta, c.d));
+    }
+
+    // Legend
+    let size = 25, gapItem = 34;
+    ctx.font = `600 ${size}px ${F.ui}`;
+    const widths = ORDER.map((s) => ctx.measureText(STATUS[s].legend).width);
+    let total = widths.reduce((a, b) => a + b, 0) + ORDER.length * (30 + 12) + (ORDER.length - 1) * gapItem;
+    if (total > W - 2 * MX) gapItem = Math.max(16, gapItem - (total - (W - 2 * MX)) / 3);
+    let lx = MX;
+    ORDER.forEach((s, i) => {
+      drawSwatch(ctx, lx, L.legendY - 15, 30, s, th);
+      lx += 42;
+      ctx.fillStyle = th.ink; ctx.textAlign = 'left';
+      ctx.fillText(STATUS[s].legend, lx, L.legendY + 9);
+      lx += widths[i] + gapItem;
+    });
+
+    // Notes: weekly closing and public holidays
+    const parts = [];
+    for (const wd of CONFIG.weeklyClosed) {
+      const ds = g.cells.filter((c) => weekday(meta, c.d) === wd && !isPast(meta, c.d));
+      if (ds.length && ds.every((c) => days[c.d] === 'closed')) parts.push({ text: `Closed every ${DOW_SHORT[wd] === 'Mon' ? 'Monday' : DOW_SHORT[wd]}` });
+    }
+    for (const c of g.cells) {
+      const name = CONFIG.holidays[dateKey(meta.year, meta.month, c.d)];
+      if (name) parts.push({ star: true, text: `${name} · ${DOW_SHORT[weekday(meta, c.d)]} ${c.d} ${MON[meta.month]}` });
+    }
+    let nx = MX;
+    ctx.font = `500 25px ${F.ui}`;
+    parts.forEach((p, i) => {
+      if (i > 0) { ctx.fillStyle = rgba(th.ink, 0.3); ctx.beginPath(); ctx.arc(nx + 16, L.noteY - 8, 3, 0, Math.PI * 2); ctx.fill(); nx += 32; }
+      if (p.star) { sparkle(ctx, nx + 10, L.noteY - 9, 11, th.accent2); nx += 30; }
+      ctx.fillStyle = th.soft; ctx.fillText(p.text, nx, L.noteY);
+      nx += ctx.measureText(p.text).width;
+    });
+
+    // Rule, booking call-to-action, sticker space
+    ctx.strokeStyle = rgba(th.ink, 0.14); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(MX, L.ruleY); ctx.lineTo(W - MX, L.ruleY); ctx.stroke();
+    ctx.textAlign = 'left'; ctx.fillStyle = th.ink; ctx.font = `700 40px ${F.ui}`;
+    ctx.fillText('Book on WhatsApp', MX, L.bookY);
+    const t = new Date();
+    ctx.textAlign = 'right'; ctx.fillStyle = th.soft; ctx.font = `500 22px ${F.ui}`;
+    ctx.fillText(`Updated ${t.getDate()} ${MON[t.getMonth()]}`, W - MX, L.bookY);
+    ctx.textAlign = 'left'; ctx.font = `500 25px ${F.ui}`;
+    const tap = 'Tap the link below';
+    ctx.fillText(tap, MX, L.tapY);
+    const ax = MX + ctx.measureText(tap).width + 18, ay = L.tapY - 18;
+    ctx.strokeStyle = th.soft; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(ax, ay - 4); ctx.lineTo(ax, ay + 18); ctx.moveTo(ax - 7, ay + 11); ctx.lineTo(ax, ay + 18); ctx.lineTo(ax + 7, ay + 11); ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---------- Page ----------
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('poster'), ctx = canvas.getContext('2d');
+  const hits = $('hits'), sync = $('sync');
+  const today = new Date();
+  let current = (today.getFullYear() === 2027) ? '2027-01' : '2026-12';
+  let brush = 'full';
+  const store = { kind: 'pending', db: null, readOnly: false };
+
+  function pct(v, of) { return (v / of * 100).toFixed(4) + '%'; }
+
+  function render() {
+    drawPoster(ctx, current);
+    const meta = metaFor(current), g = geometry(meta);
+    hits.textContent = '';
+    for (const c of g.cells) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.style.left = pct(c.x, W); b.style.top = pct(c.y, H);
+      b.style.width = pct(c.w, W); b.style.height = pct(c.h, H);
+      const s = state[current][c.d];
+      b.setAttribute('aria-label', `${DOW_SHORT[weekday(meta, c.d)]} ${c.d} ${MON[meta.month]}：${STATUS[s].chip}（${STATUS[s].cn}）`);
+      b.disabled = store.readOnly;
+      b.addEventListener('click', () => setDay(c.d));
+      hits.appendChild(b);
+    }
+    canvas.setAttribute('aria-label', `${MONTHS[meta.month]} ${meta.year} Story 月历预览`);
+    const guide = $('guide');
+    guide.style.left = pct(MX, W); guide.style.top = pct(L.stickerTop, H);
+    guide.style.width = pct(W - 2 * MX, W); guide.style.height = pct(L.stickerH, H);
+    for (const btn of $('months').children) btn.setAttribute('aria-checked', String(btn.dataset.key === current));
+    for (const btn of $('brushes').children) { btn.setAttribute('aria-checked', String(btn.dataset.status === brush)); btn.disabled = store.readOnly; }
+    $('reset').textContent = `恢复${MONTH_CN[meta.month]}的默认`;
+    $('reset').disabled = store.readOnly;
+  }
+
+  function setDay(d) {
+    if (store.readOnly) return;
+    const days = state[current];
+    days[d] = (days[d] === brush && brush !== 'open') ? 'open' : brush;
+    render();
+    const btn = hits.children[d - 1];
+    if (btn) btn.focus({ preventScroll: true });
+    changed(current);
+  }
+
+  // ---------- Saving ----------
+  const LOCAL_KEY = 'hove-calendar-v1';
+  const dirty = new Set();
+  let flushTimer = null, writing = Promise.resolve();
+  const SYNC = {
+    ready: '你的标记会自动保存，下次打开还在。',
+    saving: '保存中…',
+    saved: '已保存。下次打开还在。',
+    error: '暂时保存不了。再点一次日期会重新保存。',
+    readonly: '你只有查看权限，不能修改这份月历。',
+    local: '标记只保存在这个浏览器里。',
+    slow: '还在读取上次的标记…',
+  };
+  function setSync(k) { sync.textContent = SYNC[k] || ''; }
+
+  function saveLocal() {
+    try { localStorage.setItem(LOCAL_KEY, JSON.stringify(state)); } catch (e) { /* storage blocked: keep going */ }
+  }
+  function loadLocal() {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null'); } catch (e) { raw = null; }
+    if (!raw) return;
+    for (const m of CONFIG.months) if (!dirty.has(m.key) && raw[m.key]) state[m.key] = sanitize(m, raw[m.key]);
+  }
+
+  function changed(key) {
+    dirty.add(key);
+    if (store.kind === 'local') { saveLocal(); dirty.clear(); setSync('local'); return; }
+    if (store.kind === 'db') { clearTimeout(flushTimer); setSync('saving'); flushTimer = setTimeout(flush, 600); }
+  }
+  function flush() {
+    const keys = [...dirty]; dirty.clear();
+    for (const key of keys) writing = writing.then(() => writeMonth(key, false));
+  }
+  async function writeMonth(key, retried) {
+    if (store.readOnly) return;
+    try {
+      await store.db.doc('months/' + key).set({ days: { ...state[key] }, updatedAt: new Date().toISOString() });
+      if (!dirty.size) setSync('saved');
+    } catch (e) {
+      const code = e && e.code;
+      if (code === 'invalid_argument') { store.readOnly = true; setSync('readonly'); render(); return; }
+      if (!retried && code !== 'quota_exceeded' && code !== 'revoked') {
+        await new Promise((r) => setTimeout(r, 700 + Math.random() * 700));
+        return writeMonth(key, true);
+      }
+      dirty.add(key); setSync('error');
+    }
+  }
+
+  async function connect() {
+    const use = window.claude && typeof window.claude.use === 'function' ? window.claude.use.bind(window.claude) : null;
+    const goLocal = () => {
+      store.kind = 'local'; loadLocal(); render();
+      if (dirty.size) { saveLocal(); dirty.clear(); }
+      setSync('local');
+    };
+    if (!use) { goLocal(); return; }
+    const slow = setTimeout(() => setSync('slow'), 4000);
+    let db = null;
+    try { db = await use('db'); } catch (e) { db = null; }
+    if (!db) { clearTimeout(slow); goLocal(); return; }
+    try {
+      const snaps = await Promise.all(CONFIG.months.map((m) => db.doc('months/' + m.key).get()));
+      snaps.forEach((s, i) => {
+        const m = CONFIG.months[i];
+        if (s.exists && !dirty.has(m.key)) { const data = s.data(); if (data && data.days) state[m.key] = sanitize(m, data.days); }
+      });
+    } catch (e) { /* first read failed: keep the defaults on screen */ }
+    clearTimeout(slow);
+    store.kind = 'db'; store.db = db;
+    render();
+    if (dirty.size) { setSync('saving'); flush(); } else setSync('ready');
+  }
+
+  // ---------- Image export ----------
+  const downloadsP = (window.claude && typeof window.claude.use === 'function') ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
+  let toastTimer = null;
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
+  }
+  function openSheet(dataURL) {
+    $('sheet-img').src = dataURL; $('sheet').hidden = false; $('sheet-close').focus();
+  }
+  function closeSheet() { $('sheet').hidden = true; $('sheet-img').removeAttribute('src'); $('save').focus(); }
+
+  async function onSave() {
+    drawPoster(ctx, current);
+    const meta = metaFor(current);
+    const filename = `hove-salon-${MONTHS[meta.month].toLowerCase()}-${meta.year}.png`;
+    const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+    if (!blob) { openSheet(canvas.toDataURL('image/png')); return; }
+    if (!(window.claude && typeof window.claude.use === 'function')) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast('图片已下载');
+      return;
+    }
+    const dl = await downloadsP;
+    if (dl) {
+      try {
+        const res = await dl.save({ filename, data: blob });
+        if (res && res.status === 'saved') toast('图片已保存');
+        return;
+      } catch (e) {
+        const code = e && e.code;
+        if (code === 'declined') return;
+        if (code === 'rate_limited') { toast('请稍等几秒再按一次'); return; }
+      }
+    }
+    openSheet(canvas.toDataURL('image/png'));
+  }
+
+  let resetTimer = null;
+  function onReset() {
+    const btn = $('reset'), meta = metaFor(current);
+    if (btn.dataset.armed !== 'true') {
+      btn.dataset.armed = 'true'; btn.textContent = '再按一次确认恢复';
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => { btn.dataset.armed = 'false'; render(); }, 4000);
+      return;
+    }
+    clearTimeout(resetTimer); btn.dataset.armed = 'false';
+    state[current] = defaultDays(meta);
+    render(); changed(current); toast(`${MONTH_CN[meta.month]}已恢复默认`);
+  }
+
+  // ---------- Controls ----------
+  for (const m of CONFIG.months) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.key = m.key; b.id = 'month-' + m.key;
+    b.textContent = `${MON[m.month]} ${m.year}`;
+    b.addEventListener('click', () => { current = m.key; render(); });
+    $('months').appendChild(b);
+  }
+  for (const s of ORDER) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'brush'; b.setAttribute('role', 'radio'); b.dataset.status = s; b.id = 'brush-' + s;
+    const sw = document.createElement('span'); sw.className = 'sw sw-' + s;
+    const label = document.createElement('span'); label.textContent = STATUS[s].chip + ' ';
+    const cn = document.createElement('small'); cn.textContent = STATUS[s].cn;
+    label.appendChild(cn);
+    b.append(sw, label);
+    b.addEventListener('click', () => { brush = s; render(); });
+    $('brushes').appendChild(b);
+  }
+  function arrowKeys(container, attr, onPick) {
+    container.addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      const items = [...container.children];
+      const i = items.findIndex((el) => el.getAttribute('aria-checked') === 'true');
+      const next = items[(i + (e.key === 'ArrowRight' ? 1 : items.length - 1)) % items.length];
+      onPick(next.dataset[attr]); next.focus(); e.preventDefault();
+    });
+  }
+  arrowKeys($('months'), 'key', (k) => { current = k; render(); });
+  arrowKeys($('brushes'), 'status', (s) => { brush = s; render(); });
+  $('save').addEventListener('click', onSave);
+  $('reset').addEventListener('click', onReset);
+  $('sheet-close').addEventListener('click', closeSheet);
+  $('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
+
+  // For rendering the pictures outside the page (used to make the ready-made PNGs).
+  window.hoveCalendar = {
+    async exportPNG(key) {
+      await fontsReady;
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      drawPoster(c.getContext('2d'), key);
+      return c.toDataURL('image/png');
+    },
+  };
+
+  render();
+  const fontsReady = (document.fonts && document.fonts.load)
+    ? Promise.race([
+        Promise.all([
+          document.fonts.load(`italic 500 132px ${F.display}`),
+          document.fonts.load(`600 44px ${F.ui}`),
+          document.fonts.load(`700 26px ${F.ui}`),
+          document.fonts.load(`500 25px ${F.ui}`),
+        ]).catch(() => null),
+        new Promise((r) => setTimeout(r, 4000)),
+      ])
+    : Promise.resolve();
+  fontsReady.then(render);
+  connect();
+})();
+</script>
