@@ -44,14 +44,14 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
   // Times are 24-hour ("13:00" shows as 1:00pm). An empty list shows "Fully booked".
   const WEEK = {
     preview: true,               // true = "PREVIEW · SAMPLE TIMES" badge on the picture
-    start: '2026-12-22',         // any date in the week to show
+    from: '2026-12-16',          // first day on the picture
+    to: '2026-12-21',            // last day on the picture
+    showClosed: true,            // true = closed days stay on the picture as "Closed"
     slots: {
-      '2026-12-22': ['10:30', '11:30', '13:00', '14:30', '16:00', '18:00'],
-      '2026-12-23': ['11:00', '14:00', '16:30'],
-      '2026-12-24': ['10:30', '13:30'],
-      '2026-12-25': ['12:00', '15:00', '17:00'],
-      '2026-12-26': [],
-      '2026-12-27': ['10:30', '14:30', '18:00'],
+      '2026-12-16': ['10:30', '12:00', '15:00', '17:30'],
+      '2026-12-18': ['11:00', '14:30', '18:00'],
+      '2026-12-19': [],
+      '2026-12-20': ['10:30', '13:30', '16:00'],
     },
   };
   const CONFIG = {
@@ -83,14 +83,12 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
   function parseDate(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
 
   function weekDays() {
-    const s = parseDate(WEEK.start);
-    const monday = new Date(s.getFullYear(), s.getMonth(), s.getDate() - ((s.getDay() + 6) % 7));
+    const from = parseDate(WEEK.from), to = parseDate(WEEK.to);
     const out = [];
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
-      if (CONFIG.weeklyClosed.includes(d.getDay())) continue;
+    for (let d = from; d <= to; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
       const key = keyOf(d);
-      const closed = CONFIG.closedDates.includes(key);
+      const closed = CONFIG.weeklyClosed.includes(d.getDay()) || CONFIG.closedDates.includes(key);
+      if (closed && !WEEK.showClosed) continue;
       const times = closed ? [] : (WEEK.slots[key] || []).slice().sort();
       out.push({ date: d, key, closed, times, holiday: CONFIG.holidays[key] || '' });
     }
@@ -301,9 +299,9 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
       const top = y + padY;
       // Day label
       ctx.textAlign = 'left';
-      ctx.font = `700 ${21 * s}px ${F.ui}`; ctx.fillStyle = th.soft;
+      ctx.font = `700 ${21 * s}px ${F.ui}`; ctx.fillStyle = d.closed ? rgba(th.ink, 0.38) : th.soft;
       spaced(ctx, DOW[d.date.getDay()], MX, top + 22 * s, 3, 'left');
-      ctx.font = `600 ${40 * s}px ${F.ui}`; ctx.fillStyle = th.ink;
+      ctx.font = `600 ${40 * s}px ${F.ui}`; ctx.fillStyle = d.closed ? rgba(th.ink, 0.38) : th.ink;
       const dateText = `${d.date.getDate()} ${MON[d.date.getMonth()]}`;
       ctx.fillText(dateText, MX, top + 68 * s);
       if (d.holiday) sparkle(ctx, MX + ctx.measureText(dateText).width + 18 * s, top + 52 * s, 11 * s, th.accent2);
