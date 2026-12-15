@@ -1,22 +1,25 @@
-<title>Hove Salon Open Slots</title>
+<title>Andy's Open Slots</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@1,96,500&family=Manrope:wght@500;600;700&display=swap">
 <style>
-/* Layout: one Story preview (9:16) centred in a narrow column, same series look as the month calendar */
+/* Layout: one Story preview (9:16) centred in a narrow column, with a style switch above it */
 :root {
   --bg: #F2F3F0;
   --fg: #1B231F;
   --muted: #5C6660;
+  --chip: #E7EAE5;
+  --surface: #FFFFFF;
+  --accent: #2E5440;
   --shadow: 0 1px 2px rgba(20, 30, 25, .06), 0 12px 32px rgba(20, 30, 25, .10);
   --font-display: "Bodoni Moda", Didot, "Bodoni 72", Georgia, serif;
   --font-ui: "Manrope", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --bg: #121614; --fg: #E8ECE9; --muted: #9BA59F; --shadow: 0 12px 32px rgba(0, 0, 0, .45); color-scheme: dark; }
+  :root:not([data-theme="light"]) { --bg: #121614; --fg: #E8ECE9; --muted: #9BA59F; --chip: #232B27; --surface: #1B211E; --accent: #8FC0A2; --shadow: 0 12px 32px rgba(0, 0, 0, .45); color-scheme: dark; }
 }
-:root[data-theme="dark"] { --bg: #121614; --fg: #E8ECE9; --muted: #9BA59F; --shadow: 0 12px 32px rgba(0, 0, 0, .45); color-scheme: dark; }
+:root[data-theme="dark"] { --bg: #121614; --fg: #E8ECE9; --muted: #9BA59F; --chip: #232B27; --surface: #1B211E; --accent: #8FC0A2; --shadow: 0 12px 32px rgba(0, 0, 0, .45); color-scheme: dark; }
 [hidden] { display: none !important; }
 body { background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 15px; line-height: 1.5; }
 .wrap {
@@ -27,12 +30,17 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-ui); fon
 }
 .eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); }
 h1 { margin: 0; font-family: var(--font-display); font-style: italic; font-weight: 500; font-size: 34px; line-height: 1.15; }
+.seg { display: inline-flex; flex-wrap: wrap; background: var(--chip); border-radius: 999px; padding: 3px; justify-self: start; }
+.seg button { font: inherit; font-weight: 600; font-size: 14px; color: var(--muted); border: 0; background: transparent; padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-checked="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.seg button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border-radius: 16px; box-shadow: var(--shadow); }
 </style>
 
 <div class="wrap">
-  <p class="eyebrow">Hove Salon</p>
+  <p class="eyebrow">@andy from Hove</p>
   <h1>Open slots</h1>
+  <div class="seg" role="radiogroup" aria-label="Style" id="styles"></div>
   <canvas id="poster" width="1080" height="1920" role="img" aria-label="Weekly open slots Story"></canvas>
 </div>
 
@@ -41,46 +49,81 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
   'use strict';
 
   // ---------- This week's slots: change these lines each week ----------
-  // Times are 24-hour ("13:00" shows as 1:00pm). An empty list shows "Fully booked".
+  // A time is 24-hour ("13:00" shows as 1pm). A pair ["13:00", "18:00"] is a window: "1 – 6pm".
+  // An empty list shows "Fully booked". Closed days come from CONFIG below.
   const WEEK = {
-    preview: true,               // true = "PREVIEW · SAMPLE TIMES" badge on the picture
+    byline: ['@andy', ' from Hove'],
+    preview: false,              // true = "PREVIEW · SAMPLE TIMES" badge on the picture
     from: '2026-12-16',          // first day on the picture
     to: '2026-12-21',            // last day on the picture
     showClosed: true,            // true = closed days stay on the picture as "Closed"
+    style: 'list',               // 'list', 'timeline' or 'dark'
     slots: {
-      '2026-12-16': ['10:30', '12:00', '15:00', '17:30'],
-      '2026-12-18': ['11:00', '14:30', '18:00'],
+      '2026-12-16': [['13:00', '18:00']],
+      '2026-12-18': [['10:30', '17:00']],
       '2026-12-19': [],
-      '2026-12-20': ['10:30', '13:30', '16:00'],
+      '2026-12-20': [['16:00', '18:00']],
     },
   };
   const CONFIG = {
-    salon: 'Hove Salon',
-    weeklyClosed: [1],                                   // Mondays: left off the picture
+    hours: ['10:30', '18:00'],                           // first and last appointment
+    weeklyClosed: [1],                                   // Mondays
     closedDates: ['2026-12-03', '2026-12-17', '2026-12-31'],
     holidays: { '2026-12-25': 'Christmas Day', '2027-01-01': "New Year's Day" },
   };
   // ----------------------------------------------------------------------
 
   const W = 1080, H = 1920, MX = 64;
-  const L = { wordmarkY: 262, titleY: 398, subY: 472, listTop: 520, listBottom: 1262, noteY: 1300, ruleY: 1340, bookY: 1400, tapY: 1440 };
+  const L = { bylineY: 262, titleY: 398, subY: 472, listTop: 520, listBottom: 1262, noteY: 1300, ruleY: 1340, bookY: 1400, tapY: 1440 };
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const DOW = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
   const DOW_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const DOW_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  const C = { white: '#FFFFFF', green: '#3C8A5A' };
+  const STYLES = [
+    { id: 'list', label: 'A · List' },
+    { id: 'timeline', label: 'B · Timeline' },
+    { id: 'dark', label: 'C · Dark' },
+  ];
+
+  // Light themes share the month calendar's colours; dark themes are their evening versions.
+  function lightTheme(base) {
+    const ink = base.ink;
+    return {
+      ...base, dark: false,
+      sparkleColor: rgba(base.accent, 0.55),
+      pillFill: '#FFFFFF', pillStroke: rgba(ink, 0.12), dot: '#3C8A5A',
+      fullFill: ink, fullText: '#FFFFFF',
+      closedFill: rgba(ink, 0.08), closedText: rgba(ink, 0.5), dim: rgba(ink, 0.38),
+      rule: rgba(ink, 0.1), track: rgba(ink, 0.06), openFill: '#DDEBDF', openStroke: 'rgba(60,138,90,.35)', openText: '#24573A',
+    };
+  }
+  function darkTheme(base) {
+    const cream = base.ink;
+    return {
+      ...base, dark: true,
+      sparkleColor: rgba(base.accent, 0.8),
+      pillFill: rgba(cream, 0.05), pillStroke: rgba(cream, 0.38), dot: base.accent,
+      fullFill: cream, fullText: base.bg,
+      closedFill: rgba(cream, 0.08), closedText: rgba(cream, 0.45), dim: rgba(cream, 0.4),
+      rule: rgba(cream, 0.14), track: rgba(cream, 0.07), openFill: rgba(base.accent, 0.28), openStroke: rgba(base.accent, 0.7), openText: cream,
+    };
+  }
   const THEMES = {
-    christmas: { bg: '#F1F2EE', ink: '#1E2B24', soft: '#56645B', accent: '#2E5440', accent2: '#A3333D', greeting: 'Merry Christmas' },
-    newyear:   { bg: '#F3F2F0', ink: '#1F2232', soft: '#5D6070', accent: '#A9844A', accent2: '#9C7638', greeting: 'Happy New Year' },
+    christmas: lightTheme({ bg: '#F1F2EE', ink: '#1E2B24', soft: '#56645B', accent: '#2E5440', accent2: '#A3333D', berry: '#A3333D', greeting: 'Merry Christmas' }),
+    newyear: lightTheme({ bg: '#F3F2F0', ink: '#1F2232', soft: '#5D6070', accent: '#A9844A', accent2: '#9C7638', berry: '#A9844A', greeting: 'Happy New Year' }),
+    christmasDark: darkTheme({ bg: '#16231C', ink: '#F2EEE4', soft: '#B5BFB5', accent: '#C9A86A', accent2: '#E79DA4', berry: '#C2414B', greeting: 'Merry Christmas' }),
+    newyearDark: darkTheme({ bg: '#191B27', ink: '#F3EFE6', soft: '#B9BAC6', accent: '#CDAA6B', accent2: '#CDAA6B', berry: '#CDAA6B', greeting: 'Happy New Year' }),
   };
   const F = {
     ui: '"Manrope", "Helvetica Neue", Arial, sans-serif',
     display: '"Bodoni Moda", Didot, "Bodoni 72", Georgia, serif',
   };
 
+  // ---------- Dates and times ----------
   const pad = (n) => String(n).padStart(2, '0');
   const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   function parseDate(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+  const toHours = (t) => { const [h, m] = t.split(':').map(Number); return h + m / 60; };
 
   function weekDays() {
     const from = parseDate(WEEK.from), to = parseDate(WEEK.to);
@@ -89,14 +132,38 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
       const key = keyOf(d);
       const closed = CONFIG.weeklyClosed.includes(d.getDay()) || CONFIG.closedDates.includes(key);
       if (closed && !WEEK.showClosed) continue;
-      const times = closed ? [] : (WEEK.slots[key] || []).slice().sort();
-      out.push({ date: d, key, closed, times, holiday: CONFIG.holidays[key] || '' });
+      const items = closed ? [] : (WEEK.slots[key] || []).slice().sort((a, b) => toHours([].concat(a)[0]) - toHours([].concat(b)[0]));
+      out.push({ date: d, key, closed, items, holiday: CONFIG.holidays[key] || '' });
     }
     return out;
   }
-  function fmtTime(t) {
+  function timeParts(t) {
     const [h, m] = t.split(':').map(Number);
-    return { main: `${((h + 11) % 12) + 1}:${pad(m)}`, suffix: h < 12 ? 'am' : 'pm' };
+    return { num: m ? `${((h + 11) % 12) + 1}:${pad(m)}` : String(((h + 11) % 12) + 1), half: h < 12 ? 'am' : 'pm' };
+  }
+  // A slot as text pieces: big numbers, small am/pm.
+  function slotSegs(item) {
+    if (typeof item === 'string') { const a = timeParts(item); return [{ t: a.num }, { t: a.half, small: true }]; }
+    const a = timeParts(item[0]), b = timeParts(item[1]);
+    if (a.half === b.half) return [{ t: `${a.num} – ${b.num}` }, { t: b.half, small: true }];
+    return [{ t: a.num }, { t: a.half, small: true }, { t: ` – ${b.num}` }, { t: b.half, small: true }];
+  }
+  function segsWidth(ctx, segs, s, big = 29, small = 20) {
+    let w = 0;
+    for (const g of segs) {
+      ctx.font = `600 ${(g.small ? small : big) * s}px ${F.ui}`;
+      w += ctx.measureText(g.t).width + (g.small ? 4 * s : 3 * s);
+    }
+    return w - 4 * s;
+  }
+  function drawSegs(ctx, segs, x, y, s, mainColor, smallColor, big = 29, small = 20) {
+    ctx.textAlign = 'left';
+    for (const g of segs) {
+      ctx.font = `600 ${(g.small ? small : big) * s}px ${F.ui}`;
+      ctx.fillStyle = g.small ? smallColor : mainColor;
+      ctx.fillText(g.t, x, y);
+      x += ctx.measureText(g.t).width + (g.small ? 4 * s : 3 * s);
+    }
   }
 
   // ---------- Drawing helpers (shared look with the month calendar) ----------
@@ -182,13 +249,13 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
     sprig(ctx, 1100, 92, 340, 2.36, th.accent, 34, 0.10);
     sprig(ctx, 1100, 92, 280, 2.82, th.accent, 30, -0.12);
     sprig(ctx, 1100, 92, 250, 1.94, th.accent, 28, 0.12);
-    berries(ctx, [[1006, 178], [986, 200], [1016, 206]], th.accent2, 11);
+    berries(ctx, [[1006, 178], [986, 200], [1016, 206]], th.berry, 11);
     sprig(ctx, -20, 1940, 310, -0.80, th.accent, 30, -0.10);
     sprig(ctx, -20, 1940, 250, -0.36, th.accent, 26, 0.12);
     sprig(ctx, -20, 1940, 240, -1.24, th.accent, 26, 0.10);
-    berries(ctx, [[78, 1852], [100, 1870], [70, 1878]], th.accent2, 10);
+    berries(ctx, [[78, 1852], [100, 1870], [70, 1878]], th.berry, 10);
     for (const [x, y, r] of [[800, 150, 9], [760, 300, 6], [1010, 400, 8], [700, 210, 5], [1040, 1660, 8], [980, 1720, 5]]) {
-      sparkle(ctx, x, y, r, rgba(th.accent, 0.55));
+      sparkle(ctx, x, y, r, th.sparkleColor);
     }
   }
   function decorNewYear(ctx, th) {
@@ -200,69 +267,160 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
     }
   }
 
-  // ---------- Slot pills ----------
+  // ---------- Shared pieces ----------
   const DAYCOL = 196;
   const PX0 = MX + DAYCOL, PW = W - MX - PX0;
-  function pillWidth(ctx, t, s) {
-    const f = fmtTime(t);
-    ctx.font = `600 ${29 * s}px ${F.ui}`; const mw = ctx.measureText(f.main).width;
-    ctx.font = `600 ${20 * s}px ${F.ui}`; const sw = ctx.measureText(f.suffix).width;
-    return 42 * s + mw + 4 * s + sw + 22 * s;
-  }
-  function labelWidth(ctx, text, s) {
+
+  function labelPill(ctx, x, y, h, text, fill, color, s) {
     ctx.font = `700 ${23 * s}px ${F.ui}`;
-    return ctx.measureText(text).width + 2 * 26 * s;
-  }
-  function layoutRow(ctx, day, s) {
-    const h = 62 * s, gap = 12 * s;
-    if (!day.times.length) return { items: [], lines: 1, height: h, h, gap };
-    let x = 0, line = 0;
-    const items = [];
-    for (const t of day.times) {
-      const w = pillWidth(ctx, t, s);
-      if (x > 0 && x + w > PW) { line++; x = 0; }
-      items.push({ t, x, line, w });
-      x += w + gap;
-    }
-    return { items, lines: line + 1, height: (line + 1) * h + line * gap, h, gap };
-  }
-  function drawPill(ctx, x, y, w, h, t, th, s) {
-    rr(ctx, x, y, w, h, h / 2); ctx.fillStyle = C.white; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = rgba(th.ink, 0.12); ctx.stroke();
-    ctx.fillStyle = C.green; ctx.beginPath(); ctx.arc(x + 24 * s, y + h / 2, 6 * s, 0, Math.PI * 2); ctx.fill();
-    const f = fmtTime(t);
-    ctx.textAlign = 'left';
-    ctx.font = `600 ${29 * s}px ${F.ui}`; ctx.fillStyle = th.ink;
-    ctx.fillText(f.main, x + 42 * s, y + h / 2 + 10 * s);
-    const mw = ctx.measureText(f.main).width;
-    ctx.font = `600 ${20 * s}px ${F.ui}`; ctx.fillStyle = th.soft;
-    ctx.fillText(f.suffix, x + 42 * s + mw + 4 * s, y + h / 2 + 10 * s);
-  }
-  function drawLabelPill(ctx, x, y, h, text, fill, color, s) {
-    const w = labelWidth(ctx, text, s);
+    const w = ctx.measureText(text).width + 2 * 26 * s;
     rr(ctx, x, y, w, h, h / 2); ctx.fillStyle = fill; ctx.fill();
-    ctx.font = `700 ${23 * s}px ${F.ui}`; ctx.fillStyle = color; ctx.textAlign = 'left';
+    ctx.fillStyle = color; ctx.textAlign = 'left';
     ctx.fillText(text, x + 26 * s, y + h / 2 + 8 * s);
   }
+  function dayLabel(ctx, d, top, th, s) {
+    ctx.textAlign = 'left';
+    ctx.font = `700 ${21 * s}px ${F.ui}`; ctx.fillStyle = d.closed ? th.dim : th.soft;
+    spaced(ctx, DOW[d.date.getDay()], MX, top + 22 * s, 3, 'left');
+    ctx.font = `600 ${40 * s}px ${F.ui}`; ctx.fillStyle = d.closed ? th.dim : th.ink;
+    const text = `${d.date.getDate()} ${MON[d.date.getMonth()]}`;
+    ctx.fillText(text, MX, top + 68 * s);
+    if (d.holiday) sparkle(ctx, MX + ctx.measureText(text).width + 18 * s, top + 52 * s, 11 * s, th.accent2);
+  }
 
-  function drawWeek(ctx) {
+  // ---------- Style A / C: a row of pills per day ----------
+  function layoutPills(ctx, day, s) {
+    const h = 62 * s, gap = 12 * s;
+    if (!day.items.length) return { items: [], height: h, h, gap };
+    let x = 0, line = 0;
+    const items = [];
+    for (const it of day.items) {
+      const segs = slotSegs(it);
+      const w = 42 * s + segsWidth(ctx, segs, s) + 24 * s;
+      if (x > 0 && x + w > PW) { line++; x = 0; }
+      items.push({ segs, x, line, w });
+      x += w + gap;
+    }
+    return { items, height: (line + 1) * h + line * gap, h, gap };
+  }
+  function drawList(ctx, days, th) {
+    const avail = L.listBottom - L.listTop;
+    let s = 1, rows, padY = 18;
+    for (;;) {
+      rows = days.map((d) => layoutPills(ctx, d, s));
+      const content = rows.reduce((a, r) => a + Math.max(76 * s, r.height), 0);
+      if (content + rows.length * 2 * padY <= avail || s <= 0.7) {
+        const spare = avail - content - rows.length * 2 * padY;
+        padY = Math.min(30, padY + Math.max(0, spare) / (rows.length * 2));
+        break;
+      }
+      s -= 0.04;
+    }
+    let y = L.listTop;
+    days.forEach((d, i) => {
+      const r = rows[i];
+      const top = y + padY;
+      dayLabel(ctx, d, top, th, s);
+      const py = top + (76 * s - r.h) / 2;
+      if (d.closed) labelPill(ctx, PX0, py, r.h, 'Closed', th.closedFill, th.closedText, s);
+      else if (!d.items.length) labelPill(ctx, PX0, py, r.h, 'Fully booked', th.fullFill, th.fullText, s);
+      else {
+        for (const it of r.items) {
+          const x = PX0 + it.x, yy = py + it.line * (r.h + r.gap);
+          rr(ctx, x, yy, it.w, r.h, r.h / 2); ctx.fillStyle = th.pillFill; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = th.pillStroke; ctx.stroke();
+          ctx.fillStyle = th.dot; ctx.beginPath(); ctx.arc(x + 24 * s, yy + r.h / 2, 6 * s, 0, Math.PI * 2); ctx.fill();
+          drawSegs(ctx, it.segs, x + 42 * s, yy + r.h / 2 + 10 * s, s, th.ink, th.soft);
+        }
+      }
+      y += Math.max(76 * s, r.height) + 2 * padY;
+      if (i < days.length - 1) {
+        ctx.strokeStyle = th.rule; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(MX, y); ctx.lineTo(W - MX, y); ctx.stroke();
+      }
+    });
+  }
+
+  // ---------- Style B: a day bar from first to last appointment, open time filled ----------
+  function drawTimeline(ctx, days, th) {
+    const t0 = toHours(CONFIG.hours[0]), t1 = toHours(CONFIG.hours[1]);
+    const xOf = (h) => PX0 + (Math.min(t1, Math.max(t0, h)) - t0) / (t1 - t0) * PW;
+    const axisY = L.listTop + 14;
+    const top0 = L.listTop + 34;
+    const rowH = (L.listBottom - top0) / days.length;
+    const barH = 56;
+
+    // Hour marks
+    ctx.font = `600 20px ${F.ui}`; ctx.fillStyle = th.soft;
+    const marks = [[t0, CONFIG.hours[0]]];
+    for (let h = Math.ceil(t0 + 0.75); h < t1 - 0.75; h += 2) marks.push([h, `${pad(h)}:00`]);
+    marks.push([t1, CONFIG.hours[1]]);
+    marks.forEach(([h, t], i) => {
+      const p = timeParts(t);
+      ctx.textAlign = i === 0 ? 'left' : i === marks.length - 1 ? 'right' : 'center';
+      ctx.fillText(p.num + p.half, xOf(h), axisY);
+      if (i > 0 && i < marks.length - 1) {
+        ctx.strokeStyle = th.rule; ctx.lineWidth = 2; ctx.setLineDash([4, 8]);
+        ctx.beginPath(); ctx.moveTo(xOf(h), axisY + 14); ctx.lineTo(xOf(h), L.listBottom - 10); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    });
+
+    days.forEach((d, i) => {
+      const top = top0 + i * rowH + (rowH - 76) / 2;
+      dayLabel(ctx, d, top, th, 1);
+      const by = top + (76 - barH) / 2;
+      rr(ctx, PX0, by, PW, barH, barH / 2); ctx.fillStyle = th.track; ctx.fill();
+      if (d.closed) {
+        ctx.font = `700 23px ${F.ui}`; ctx.fillStyle = th.closedText; ctx.textAlign = 'left';
+        ctx.fillText('Closed', PX0 + 26, by + barH / 2 + 8);
+        return;
+      }
+      if (!d.items.length) {
+        rr(ctx, PX0, by, PW, barH, barH / 2); ctx.fillStyle = th.fullFill; ctx.fill();
+        ctx.font = `700 23px ${F.ui}`; ctx.fillStyle = th.fullText; ctx.textAlign = 'left';
+        ctx.fillText('Fully booked', PX0 + 26, by + barH / 2 + 8);
+        return;
+      }
+      for (const it of d.items) {
+        const [a, b] = typeof it === 'string' ? [it, it] : it;
+        const segs = slotSegs(it);
+        const tw = segsWidth(ctx, segs, 1, 26, 19);
+        let x0 = xOf(toHours(a)), x1 = xOf(toHours(b));
+        const minW = tw + 44;
+        if (x1 - x0 < minW) { const c = (x0 + x1) / 2; x0 = Math.max(PX0, c - minW / 2); x1 = Math.min(PX0 + PW, x0 + minW); x0 = x1 - minW; }
+        rr(ctx, x0, by, x1 - x0, barH, barH / 2); ctx.fillStyle = th.openFill; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = th.openStroke; ctx.stroke();
+        drawSegs(ctx, segs, (x0 + x1) / 2 - tw / 2, by + barH / 2 + 9, 1, th.openText, th.openText, 26, 19);
+      }
+    });
+  }
+
+  // ---------- The whole picture ----------
+  function drawWeek(ctx, style) {
     const days = weekDays();
-    const th = THEMES[days.some((d) => d.date.getMonth() === 0) ? 'newyear' : 'christmas'];
+    const jan = days.some((d) => d.date.getMonth() === 0);
+    const th = THEMES[(jan ? 'newyear' : 'christmas') + (style === 'dark' ? 'Dark' : '')];
     ctx.save();
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
-    if (th === THEMES.christmas) decorChristmas(ctx, th); else decorNewYear(ctx, th);
+    if (jan) decorNewYear(ctx, th); else decorChristmas(ctx, th);
 
     if (WEEK.preview) {
       ctx.font = `700 20px ${F.ui}`;
       const label = 'PREVIEW · SAMPLE TIMES';
       const lw = [...label].reduce((a, c) => a + ctx.measureText(c).width, 0) + 2.5 * (label.length - 1);
-      rr(ctx, MX, 160, lw + 40, 46, 23); ctx.fillStyle = th.accent2; ctx.fill();
+      rr(ctx, MX, 160, lw + 40, 46, 23); ctx.fillStyle = th.berry; ctx.fill();
       ctx.fillStyle = '#FFFFFF'; spaced(ctx, label, MX + 20, 190, 2.5, 'left');
     }
 
-    // Title, date range (the salon name sits small at the bottom: these are personal slots)
+    // Byline, title, date range
     ctx.textAlign = 'left';
+    ctx.font = `700 30px ${F.ui}`; ctx.fillStyle = th.ink;
+    ctx.fillText(WEEK.byline[0], MX, L.bylineY);
+    const bw = ctx.measureText(WEEK.byline[0]).width;
+    ctx.font = `500 30px ${F.ui}`; ctx.fillStyle = th.soft;
+    ctx.fillText(WEEK.byline[1], MX + bw, L.bylineY);
     ctx.font = `italic 500 132px ${F.display}`; ctx.fillStyle = th.ink;
     ctx.fillText('Open slots', MX - 4, L.titleY);
     const first = days[0].date, last = days[days.length - 1].date;
@@ -276,70 +434,28 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
     ctx.font = `700 28px ${F.ui}`; ctx.fillStyle = th.accent2;
     ctx.fillText(th.greeting, MX + rw + 40, L.subY);
 
-    // Fit the rows into the list area, shrinking pills only if a week is very full
-    const avail = L.listBottom - L.listTop;
-    let s = 1, rows, padY = 18;
-    for (;;) {
-      rows = days.map((d) => layoutRow(ctx, d, s));
-      const content = rows.reduce((a, r) => a + Math.max(76 * s, r.height), 0);
-      if (content + rows.length * 2 * padY <= avail || s <= 0.7) {
-        const spare = avail - content - rows.length * 2 * padY;
-        padY = Math.min(30, padY + Math.max(0, spare) / (rows.length * 2));
-        break;
-      }
-      s -= 0.04;
-    }
+    if (style === 'timeline') drawTimeline(ctx, days, th); else drawList(ctx, days, th);
 
-    let y = L.listTop;
-    days.forEach((d, i) => {
-      const r = rows[i];
-      const blockH = Math.max(76 * s, r.height);
-      const top = y + padY;
-      // Day label
-      ctx.textAlign = 'left';
-      ctx.font = `700 ${21 * s}px ${F.ui}`; ctx.fillStyle = d.closed ? rgba(th.ink, 0.38) : th.soft;
-      spaced(ctx, DOW[d.date.getDay()], MX, top + 22 * s, 3, 'left');
-      ctx.font = `600 ${40 * s}px ${F.ui}`; ctx.fillStyle = d.closed ? rgba(th.ink, 0.38) : th.ink;
-      const dateText = `${d.date.getDate()} ${MON[d.date.getMonth()]}`;
-      ctx.fillText(dateText, MX, top + 68 * s);
-      if (d.holiday) sparkle(ctx, MX + ctx.measureText(dateText).width + 18 * s, top + 52 * s, 11 * s, th.accent2);
-      // Slots
-      const py = top + (76 * s - r.h) / 2;
-      if (d.closed) {
-        drawLabelPill(ctx, PX0, py, r.h, 'Closed', rgba(th.ink, 0.08), rgba(th.ink, 0.5), s);
-      } else if (!d.times.length) {
-        drawLabelPill(ctx, PX0, py, r.h, 'Fully booked', th.ink, '#FFFFFF', s);
-      } else {
-        for (const it of r.items) drawPill(ctx, PX0 + it.x, py + it.line * (r.h + r.gap), it.w, r.h, it.t, th, s);
-      }
-      y += blockH + 2 * padY;
-      if (i < days.length - 1) {
-        ctx.strokeStyle = rgba(th.ink, 0.1); ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(MX, y); ctx.lineTo(W - MX, y); ctx.stroke();
-      }
-    });
-
-    // Notes: Mondays and public holidays this week
+    // Notes: weekly closing day and public holidays
     const parts = CONFIG.weeklyClosed.map((wd) => ({ text: `Closed on ${DOW_LONG[wd]}s` }));
     for (const d of days) if (d.holiday) parts.push({ star: true, text: `${d.holiday} · ${DOW_SHORT[d.date.getDay()]} ${d.date.getDate()} ${MON[d.date.getMonth()]}` });
     let nx = MX;
     ctx.font = `500 25px ${F.ui}`; ctx.textAlign = 'left';
     parts.forEach((p, i) => {
-      if (i > 0) { ctx.fillStyle = rgba(th.ink, 0.3); ctx.beginPath(); ctx.arc(nx + 16, L.noteY - 8, 3, 0, Math.PI * 2); ctx.fill(); nx += 32; }
+      if (i > 0) { ctx.fillStyle = th.dim; ctx.beginPath(); ctx.arc(nx + 16, L.noteY - 8, 3, 0, Math.PI * 2); ctx.fill(); nx += 32; }
       if (p.star) { sparkle(ctx, nx + 10, L.noteY - 9, 11, th.accent2); nx += 30; }
       ctx.fillStyle = th.soft; ctx.fillText(p.text, nx, L.noteY);
       nx += ctx.measureText(p.text).width;
     });
 
     // Rule, booking call-to-action, space for the Link sticker
-    ctx.strokeStyle = rgba(th.ink, 0.14); ctx.lineWidth = 2;
+    ctx.strokeStyle = th.rule; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(MX, L.ruleY); ctx.lineTo(W - MX, L.ruleY); ctx.stroke();
     ctx.fillStyle = th.ink; ctx.font = `700 40px ${F.ui}`;
     ctx.fillText('Book on WhatsApp', MX, L.bookY);
     const t = new Date();
     ctx.textAlign = 'right'; ctx.fillStyle = th.soft; ctx.font = `500 22px ${F.ui}`;
-    ctx.fillText(`at ${CONFIG.salon}`, W - MX, L.bookY);
-    ctx.fillText(`Updated ${t.getDate()} ${MON[t.getMonth()]}`, W - MX, L.tapY);
+    ctx.fillText(`Updated ${t.getDate()} ${MON[t.getMonth()]}`, W - MX, L.bookY);
     ctx.textAlign = 'left'; ctx.font = `500 25px ${F.ui}`;
     const tap = 'Tap the link below';
     ctx.fillText(tap, MX, L.tapY);
@@ -349,27 +465,40 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
     ctx.restore();
   }
 
+  // ---------- Page ----------
   const canvas = document.getElementById('poster');
   const ctx = canvas.getContext('2d');
+  let current = WEEK.style;
+  const seg = document.getElementById('styles');
+  for (const st of STYLES) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('role', 'radio'); b.id = 'style-' + st.id; b.textContent = st.label;
+    b.addEventListener('click', () => { current = st.id; render(); });
+    seg.appendChild(b);
+  }
+  function render() {
+    drawWeek(ctx, current);
+    for (const b of seg.children) b.setAttribute('aria-checked', String(b.id === 'style-' + current));
+  }
   const fontsReady = (document.fonts && document.fonts.load)
     ? Promise.race([
         Promise.all([
           document.fonts.load(`italic 500 132px ${F.display}`),
           document.fonts.load(`600 40px ${F.ui}`),
-          document.fonts.load(`700 26px ${F.ui}`),
+          document.fonts.load(`700 30px ${F.ui}`),
           document.fonts.load(`500 25px ${F.ui}`),
         ]).catch(() => null),
         new Promise((r) => setTimeout(r, 4000)),
       ])
     : Promise.resolve();
-  drawWeek(ctx);
-  fontsReady.then(() => drawWeek(ctx));
+  render();
+  fontsReady.then(render);
 
   window.hoveWeek = {
-    async exportPNG() {
+    async exportPNG(style) {
       await fontsReady;
       const c = document.createElement('canvas'); c.width = W; c.height = H;
-      drawWeek(c.getContext('2d'));
+      drawWeek(c.getContext('2d'), style || current);
       return c.toDataURL('image/png');
     },
   };
