@@ -57,6 +57,7 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
     from: '2026-12-16',          // first day on the picture
     to: '2026-12-21',            // last day on the picture
     showClosed: true,            // true = closed days stay on the picture as "Closed"
+    splitHourly: true,           // true = a window ["13:00", "18:00"] shows as 1pm, 2pm ... 6pm
     style: 'list',               // 'list', 'timeline' or 'dark'
     slots: {
       '2026-12-16': [['13:00', '18:00']],
@@ -132,9 +133,16 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
       const key = keyOf(d);
       const closed = CONFIG.weeklyClosed.includes(d.getDay()) || CONFIG.closedDates.includes(key);
       if (closed && !WEEK.showClosed) continue;
-      const items = closed ? [] : (WEEK.slots[key] || []).slice().sort((a, b) => toHours([].concat(a)[0]) - toHours([].concat(b)[0]));
+      const items = closed ? [] : (WEEK.slots[key] || []).flatMap(hourly).sort((a, b) => toHours([].concat(a)[0]) - toHours([].concat(b)[0]));
       out.push({ date: d, key, closed, items, holiday: CONFIG.holidays[key] || '' });
     }
+    return out;
+  }
+  // One-hour slots from the start of a window up to and including its end.
+  function hourly(item) {
+    if (typeof item === 'string' || !WEEK.splitHourly) return [item];
+    const out = [];
+    for (let m = toHours(item[0]) * 60; m <= toHours(item[1]) * 60; m += 60) out.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
     return out;
   }
   function timeParts(t) {
