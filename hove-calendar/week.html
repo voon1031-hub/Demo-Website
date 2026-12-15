@@ -55,7 +55,7 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
     },
   };
   const CONFIG = {
-    salon: 'HOVE SALON',
+    salon: 'Hove Salon',
     weeklyClosed: [1],                                   // Mondays: left off the picture
     closedDates: ['2026-12-03', '2026-12-17', '2026-12-31'],
     holidays: { '2026-12-25': 'Christmas Day', '2027-01-01': "New Year's Day" },
@@ -261,9 +261,7 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
       ctx.fillStyle = '#FFFFFF'; spaced(ctx, label, MX + 20, 190, 2.5, 'left');
     }
 
-    // Wordmark, title, date range
-    ctx.fillStyle = th.ink; ctx.font = `700 26px ${F.ui}`;
-    spaced(ctx, CONFIG.salon, MX, L.wordmarkY, 8.5, 'left');
+    // Title, date range (the salon name sits small at the bottom: these are personal slots)
     ctx.textAlign = 'left';
     ctx.font = `italic 500 132px ${F.display}`; ctx.fillStyle = th.ink;
     ctx.fillText('Open slots', MX - 4, L.titleY);
@@ -340,7 +338,8 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
     ctx.fillText('Book on WhatsApp', MX, L.bookY);
     const t = new Date();
     ctx.textAlign = 'right'; ctx.fillStyle = th.soft; ctx.font = `500 22px ${F.ui}`;
-    ctx.fillText(`Updated ${t.getDate()} ${MON[t.getMonth()]}`, W - MX, L.bookY);
+    ctx.fillText(`at ${CONFIG.salon}`, W - MX, L.bookY);
+    ctx.fillText(`Updated ${t.getDate()} ${MON[t.getMonth()]}`, W - MX, L.tapY);
     ctx.textAlign = 'left'; ctx.font = `500 25px ${F.ui}`;
     const tap = 'Tap the link below';
     ctx.fillText(tap, MX, L.tapY);
