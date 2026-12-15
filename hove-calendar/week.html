@@ -68,8 +68,9 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
   };
   const CONFIG = {
     hours: ['10:30', '18:00'],                           // first and last appointment
-    weeklyClosed: [1],                                   // Mondays
-    closedDates: ['2026-12-03', '2026-12-17', '2026-12-31'],
+    weeklyClosed: [1],                                   // Mondays: "Closed"
+    closedDates: [],                                     // other "Closed" days
+    offDates: ['2026-12-03', '2026-12-17', '2026-12-31'],  // Andy's own rest days: "Off day"
     holidays: { '2026-12-25': 'Christmas Day', '2027-01-01': "New Year's Day" },
   };
   // ----------------------------------------------------------------------
@@ -131,10 +132,11 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
     const out = [];
     for (let d = from; d <= to; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
       const key = keyOf(d);
-      const closed = CONFIG.weeklyClosed.includes(d.getDay()) || CONFIG.closedDates.includes(key);
+      const off = CONFIG.offDates.includes(key);
+      const closed = off || CONFIG.weeklyClosed.includes(d.getDay()) || CONFIG.closedDates.includes(key);
       if (closed && !WEEK.showClosed) continue;
       const items = closed ? [] : (WEEK.slots[key] || []).flatMap(hourly).sort((a, b) => toHours([].concat(a)[0]) - toHours([].concat(b)[0]));
-      out.push({ date: d, key, closed, items, holiday: CONFIG.holidays[key] || '' });
+      out.push({ date: d, key, closed, closedLabel: off ? 'Off day' : 'Closed', items, holiday: CONFIG.holidays[key] || '' });
     }
     return out;
   }
@@ -330,7 +332,7 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
       const top = y + padY;
       dayLabel(ctx, d, top, th, s);
       const py = top + (76 * s - r.h) / 2;
-      if (d.closed) labelPill(ctx, PX0, py, r.h, 'Closed', th.closedFill, th.closedText, s);
+      if (d.closed) labelPill(ctx, PX0, py, r.h, d.closedLabel, th.closedFill, th.closedText, s);
       else if (!d.items.length) labelPill(ctx, PX0, py, r.h, 'Fully booked', th.fullFill, th.fullText, s);
       else {
         for (const it of r.items) {
@@ -381,7 +383,7 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
       rr(ctx, PX0, by, PW, barH, barH / 2); ctx.fillStyle = th.track; ctx.fill();
       if (d.closed) {
         ctx.font = `700 23px ${F.ui}`; ctx.fillStyle = th.closedText; ctx.textAlign = 'left';
-        ctx.fillText('Closed', PX0 + 26, by + barH / 2 + 8);
+        ctx.fillText(d.closedLabel, PX0 + 26, by + barH / 2 + 8);
         return;
       }
       if (!d.items.length) {
