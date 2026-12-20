@@ -424,25 +424,11 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
       ctx.fillStyle = '#FFFFFF'; spaced(ctx, label, MX + 20, 190, 2.5, 'left');
     }
 
-    // Byline, title, date range
-    ctx.textAlign = 'left';
-    ctx.font = `700 30px ${F.ui}`; ctx.fillStyle = th.ink;
-    ctx.fillText(WEEK.byline[0], MX, L.bylineY);
-    const bw = ctx.measureText(WEEK.byline[0]).width;
-    ctx.font = `500 30px ${F.ui}`; ctx.fillStyle = th.soft;
-    ctx.fillText(WEEK.byline[1], MX + bw, L.bylineY);
-    ctx.font = `italic 500 132px ${F.display}`; ctx.fillStyle = th.ink;
-    ctx.fillText('Open slots', MX - 4, L.titleY);
     const first = days[0].date, last = days[days.length - 1].date;
     const range = first.getMonth() === last.getMonth()
       ? `${first.getDate()} – ${last.getDate()} ${MON[last.getMonth()]}`
       : `${first.getDate()} ${MON[first.getMonth()]} – ${last.getDate()} ${MON[last.getMonth()]}`;
-    ctx.font = `600 28px ${F.ui}`; ctx.fillStyle = th.soft;
-    ctx.fillText(range, MX, L.subY);
-    const rw = ctx.measureText(range).width;
-    ctx.beginPath(); ctx.arc(MX + rw + 20, L.subY - 9, 3.5, 0, Math.PI * 2); ctx.fill();
-    ctx.font = `700 28px ${F.ui}`; ctx.fillStyle = th.accent2;
-    ctx.fillText(th.greeting, MX + rw + 40, L.subY);
+    drawHeader(ctx, th, 'Open slots', range);
 
     if (style === 'timeline') drawTimeline(ctx, days, th); else drawList(ctx, days, th);
 
@@ -458,20 +444,81 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
       nx += ctx.measureText(p.text).width;
     });
 
-    // Rule, booking call-to-action, space for the Link sticker
+    drawFooter(ctx, th, true);
+    ctx.restore();
+  }
+
+  // ---------- Header and footer shared by every picture ----------
+  function drawHeader(ctx, th, title, sub) {
+    ctx.textAlign = 'left';
+    ctx.font = `700 30px ${F.ui}`; ctx.fillStyle = th.ink;
+    ctx.fillText(WEEK.byline[0], MX, L.bylineY);
+    const bw = ctx.measureText(WEEK.byline[0]).width;
+    ctx.font = `500 30px ${F.ui}`; ctx.fillStyle = th.soft;
+    ctx.fillText(WEEK.byline[1], MX + bw, L.bylineY);
+    ctx.font = `italic 500 132px ${F.display}`; ctx.fillStyle = th.ink;
+    ctx.fillText(title, MX - 4, L.titleY);
+    ctx.font = `600 28px ${F.ui}`; ctx.fillStyle = th.soft;
+    ctx.fillText(sub, MX, L.subY);
+    const rw = ctx.measureText(sub).width;
+    ctx.beginPath(); ctx.arc(MX + rw + 20, L.subY - 9, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.font = `700 28px ${F.ui}`; ctx.fillStyle = th.accent2;
+    ctx.fillText(th.greeting, MX + rw + 40, L.subY);
+  }
+  // Rule, booking call-to-action, space for the Link sticker
+  function drawFooter(ctx, th, showUpdated) {
     ctx.strokeStyle = th.rule; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(MX, L.ruleY); ctx.lineTo(W - MX, L.ruleY); ctx.stroke();
-    ctx.fillStyle = th.ink; ctx.font = `700 40px ${F.ui}`;
+    ctx.textAlign = 'left'; ctx.fillStyle = th.ink; ctx.font = `700 40px ${F.ui}`;
     ctx.fillText('Book on WhatsApp', MX, L.bookY);
-    const t = new Date();
-    ctx.textAlign = 'right'; ctx.fillStyle = th.soft; ctx.font = `500 22px ${F.ui}`;
-    ctx.fillText(`Updated ${t.getDate()} ${MON[t.getMonth()]}`, W - MX, L.bookY);
-    ctx.textAlign = 'left'; ctx.font = `500 25px ${F.ui}`;
+    if (showUpdated) {
+      const t = new Date();
+      ctx.textAlign = 'right'; ctx.fillStyle = th.soft; ctx.font = `500 22px ${F.ui}`;
+      ctx.fillText(`Updated ${t.getDate()} ${MON[t.getMonth()]}`, W - MX, L.bookY);
+    }
+    ctx.textAlign = 'left'; ctx.fillStyle = th.soft; ctx.font = `500 25px ${F.ui}`;
     const tap = 'Tap the link below';
     ctx.fillText(tap, MX, L.tapY);
     const ax = MX + ctx.measureText(tap).width + 18, ay = L.tapY - 18;
     ctx.strokeStyle = th.soft; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(ax, ay - 4); ctx.lineTo(ax, ay + 18); ctx.moveTo(ax - 7, ay + 11); ctx.lineTo(ax, ay + 18); ctx.lineTo(ax + 7, ay + 11); ctx.stroke();
+  }
+
+  // ---------- A single open slot: one big time on a card ----------
+  const MONTH_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function drawSingle(ctx, opt) {
+    const d = parseDate(opt.date);
+    const jan = d.getMonth() === 0;
+    const th = THEMES[jan ? 'newyear' : 'christmas'];
+    ctx.save();
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
+    if (jan) decorNewYear(ctx, th); else decorChristmas(ctx, th);
+    drawHeader(ctx, th, opt.title, opt.sub);
+
+    const cardTop = 580, cardH = 640, content = 412;
+    rr(ctx, MX, cardTop, W - 2 * MX, cardH, 36); ctx.fillStyle = th.pillFill; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = th.pillStroke; ctx.stroke();
+    const x = MX + 64, y = cardTop + (cardH - content) / 2;
+    ctx.textAlign = 'left';
+    ctx.font = `700 24px ${F.ui}`; ctx.fillStyle = th.accent2;
+    spaced(ctx, opt.today ? 'TODAY' : DOW_LONG[d.getDay()].toUpperCase(), x, y + 18, 4, 'left');
+    ctx.font = `600 48px ${F.ui}`; ctx.fillStyle = th.ink;
+    ctx.fillText(`${DOW_LONG[d.getDay()]}, ${d.getDate()} ${MONTH_LONG[d.getMonth()]}`, x, y + 79);
+    const p = timeParts(opt.time);
+    ctx.font = `600 240px ${F.ui}`; ctx.fillStyle = th.ink;
+    ctx.fillText(p.num, x - 10, y + 292);
+    const tw = ctx.measureText(p.num).width;
+    ctx.font = `600 80px ${F.ui}`; ctx.fillStyle = th.soft;
+    ctx.fillText(p.half, x - 10 + tw + 16, y + 292);
+    ctx.font = `700 26px ${F.ui}`;
+    const pw = ctx.measureText(opt.pill).width + 28 + 24 + 28;
+    rr(ctx, x, y + 348, pw, 64, 32); ctx.fillStyle = th.openFill; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = th.openStroke; ctx.stroke();
+    ctx.fillStyle = th.dot; ctx.beginPath(); ctx.arc(x + 32, y + 380, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = th.openText; ctx.fillText(opt.pill, x + 52, y + 389);
+
+    drawFooter(ctx, th, false);
     ctx.restore();
   }
 
@@ -509,6 +556,12 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
       await fontsReady;
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       drawWeek(c.getContext('2d'), style || current);
+      return c.toDataURL('image/png');
+    },
+    async exportSingle(opt) {
+      await fontsReady;
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      drawSingle(c.getContext('2d'), opt);
       return c.toDataURL('image/png');
     },
   };
