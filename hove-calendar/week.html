@@ -449,17 +449,18 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
   }
 
   // ---------- Header and footer shared by every picture ----------
-  function drawHeader(ctx, th, title, sub) {
+  function drawHeader(ctx, th, title, sub, opts = {}) {
     ctx.textAlign = 'left';
     ctx.font = `700 30px ${F.ui}`; ctx.fillStyle = th.ink;
     ctx.fillText(WEEK.byline[0], MX, L.bylineY);
     const bw = ctx.measureText(WEEK.byline[0]).width;
     ctx.font = `500 30px ${F.ui}`; ctx.fillStyle = th.soft;
     ctx.fillText(WEEK.byline[1], MX + bw, L.bylineY);
-    ctx.font = `italic 500 132px ${F.display}`; ctx.fillStyle = th.ink;
+    ctx.font = `italic 500 ${opts.titleSize || 132}px ${F.display}`; ctx.fillStyle = th.ink;
     ctx.fillText(title, MX - 4, L.titleY);
     ctx.font = `600 28px ${F.ui}`; ctx.fillStyle = th.soft;
     ctx.fillText(sub, MX, L.subY);
+    if (opts.greeting === false) return;
     const rw = ctx.measureText(sub).width;
     ctx.beginPath(); ctx.arc(MX + rw + 20, L.subY - 9, 3.5, 0, Math.PI * 2); ctx.fill();
     ctx.font = `700 28px ${F.ui}`; ctx.fillStyle = th.accent2;
@@ -494,29 +495,29 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
     if (jan) decorNewYear(ctx, th); else decorChristmas(ctx, th);
-    drawHeader(ctx, th, opt.title, opt.sub);
+    drawHeader(ctx, th, opt.title, opt.sub, { titleSize: 112, greeting: opt.greeting !== false });
 
-    const cardTop = 580, cardH = 640, content = 412;
+    const cardTop = 580, cardH = 600, content = 380;
     rr(ctx, MX, cardTop, W - 2 * MX, cardH, 36); ctx.fillStyle = th.pillFill; ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = th.pillStroke; ctx.stroke();
     const x = MX + 64, y = cardTop + (cardH - content) / 2;
     ctx.textAlign = 'left';
     ctx.font = `700 24px ${F.ui}`; ctx.fillStyle = th.accent2;
     spaced(ctx, opt.today ? 'TODAY' : DOW_LONG[d.getDay()].toUpperCase(), x, y + 18, 4, 'left');
-    ctx.font = `600 48px ${F.ui}`; ctx.fillStyle = th.ink;
-    ctx.fillText(`${DOW_LONG[d.getDay()]}, ${d.getDate()} ${MONTH_LONG[d.getMonth()]}`, x, y + 79);
+    ctx.font = `600 44px ${F.ui}`; ctx.fillStyle = th.ink;
+    ctx.fillText(`${DOW_LONG[d.getDay()]}, ${d.getDate()} ${MONTH_LONG[d.getMonth()]}`, x, y + 76);
     const p = timeParts(opt.time);
-    ctx.font = `600 240px ${F.ui}`; ctx.fillStyle = th.ink;
-    ctx.fillText(p.num, x - 10, y + 292);
+    ctx.font = `600 200px ${F.ui}`; ctx.fillStyle = th.ink;
+    ctx.fillText(p.num, x - 8, y + 260);
     const tw = ctx.measureText(p.num).width;
-    ctx.font = `600 80px ${F.ui}`; ctx.fillStyle = th.soft;
-    ctx.fillText(p.half, x - 10 + tw + 16, y + 292);
+    ctx.font = `600 68px ${F.ui}`; ctx.fillStyle = th.soft;
+    ctx.fillText(p.half, x - 8 + tw + 14, y + 260);
     ctx.font = `700 26px ${F.ui}`;
     const pw = ctx.measureText(opt.pill).width + 28 + 24 + 28;
-    rr(ctx, x, y + 348, pw, 64, 32); ctx.fillStyle = th.openFill; ctx.fill();
+    rr(ctx, x, y + 316, pw, 64, 32); ctx.fillStyle = th.openFill; ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = th.openStroke; ctx.stroke();
-    ctx.fillStyle = th.dot; ctx.beginPath(); ctx.arc(x + 32, y + 380, 7, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = th.openText; ctx.fillText(opt.pill, x + 52, y + 389);
+    ctx.fillStyle = th.dot; ctx.beginPath(); ctx.arc(x + 32, y + 348, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = th.openText; ctx.fillText(opt.pill, x + 52, y + 357);
 
     drawFooter(ctx, th, false);
     ctx.restore();
